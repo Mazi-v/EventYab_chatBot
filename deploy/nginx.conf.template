@@ -1,0 +1,119 @@
+# EventYab ChatBot — nginx config template
+# Replace every {{PLACEHOLDER}} before use.
+#
+# {{DOMAIN}}       e.g. chatbot.eventyab.com
+# {{CERT_PATH}}    e.g. /etc/letsencrypt/live/chatbot.eventyab.com/fullchain.pem
+# {{KEY_PATH}}     e.g. /etc/letsencrypt/live/chatbot.eventyab.com/privkey.pem
+# {{BUILD_PATH}}   e.g. /opt/chatbot/react_app/build
+# {{FLASK_PORT}}   e.g. 5001
+#
+# REQUIRED: add these two lines inside the http { } block of your main
+# /etc/nginx/nginx.conf (not inside this server block):
+#
+#   limit_req_zone $binary_remote_addr zone=chatbot_api:10m    rate=10r/m;
+#   limit_req_zone $binary_remote_addr zone=chatbot_health:5m  rate=30r/m;
+#
+# The zones hold per-IP counters (10 MB ≈ 160 000 IPs each).
+# Adjust rate to match your expected traffic before going live.
+
+# Redirect all HTTP → HTTPS
+server {
+    listen 80;
+    server_name {{DOMAIN}};
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name {{DOMAIN}};
+
+    ssl_certificate     {{CERT_PATH}};
+    ssl_certificate_key {{KEY_PATH}};
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+
+    root {{BUILD_PATH}};
+    index index.html;
+
+    # ---------------------------------------------------------------
+    # Security headers for all responses
+    # ---------------------------------------------------------------
+    add_header X-Content-Type-Options   "nosniff"       always;
+    add_header X-Frame-Options          "DENY"          always;
+    add_header Referrer-Policy          "no-referrer"   always;
+    add_header Permissions-Policy       "geolocation=(), camera=(), microphone=()" always;
+
+    # HSTS — tell browsers to only use HTTPS for 1 year.
+    # Only set this after you are 100% sure HTTPS works correctly.
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    # ---------------------------------------------------------------
+    # Content-Security-Policy for the React app (HTML/JS/CSS)
+    # This is the important CSP — the Flask one only covers JSON responses.
+    #
+    # script-src 'self'          — only scripts from this origin (no CDNs, no inline)
+    # style-src 'self' 'unsafe-inline' — React uses inline style props; keep for now
+    # img-src 'self' data:       — data: URIs used by some React libs for placeholders
+    # connect-src 'self'         — fetch() goes to /api/* (same origin via proxy below)
+    # frame-ancestors 'none'     — no embedding in iframes
+    # base-uri 'self'            — prevents base-tag hijacking
+    # form-action 'self'         — prevents form submissions to external sites
+    # ---------------------------------------------------------------
+    add_header Content-Security-Policy
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        always;
+
+    # ---------------------------------------------------------------
+    # Static React build
+    # ---------------------------------------------------------------
+    location / {
+        try_files $uri /index.html;
+    }
+
+    # Cache hashed static assets aggressively; index.html must not be cached.
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-store";
+    }
+
+    # ---------------------------------------------------------------
+    # Proxy /api/* and /health to Flask backend
+    # ---------------------------------------------------------------
+    # X-Forwarded-For here pairs with forwarded_trust_hops=1 in hypercorn.toml:
+    # nginx sets the header; Hypercorn reads exactly one hop from it for rate limiting.
+    # If clients can reach Hypercorn directly (bypassing nginx), they can spoof this header.
+    location /api/ {
+        limit_req zone=chatbot_api burst=5 nodelay;
+
+        proxy_pass         http://127.0.0.1:{{FLASK_PORT}};
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+
+        # Do NOT re-add security headers here — Flask already sets them on /api/ responses.
+        # nginx add_header at the server level does NOT apply inside a proxy_pass location
+        # unless you repeat them, so Flask's headers win here.
+    }
+
+    location = /health {
+        limit_req zone=chatbot_health burst=10 nodelay;
+
+        proxy_pass         http://127.0.0.1:{{FLASK_PORT}};
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+    }
+
+    # Block hidden files
+    location ~ /\. {
+        deny all;
+    }
+}

@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  backend:
+    name: Backend — lint + CVE scan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Lint: fast, zero-config, catches real bugs (undefined names, unused imports, etc.)
+      - name: Lint with ruff
+        run: |
+          pip install ruff
+          ruff check app.py chat_db.py
+
+      # Unit + integration tests (external services are mocked in conftest.py)
+      - name: Test with pytest
+        run: |
+          pip install pytest pytest-asyncio
+          pytest
+        env:
+          FLASK_ENV: test
+
+      # CVE scan: checks all installed packages against known vulnerability databases.
+      # Fails the build if a fix is available (--fix-available keeps noise low).
+      - name: CVE scan with pip-audit
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt --fix-available
+
+  frontend:
+    name: Frontend — install + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: react_app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: react_app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Verify the production build completes without errors.
+      # A broken import or missing env var will surface here before deploy.
+      - name: Build
+        run: npm run build
+        env:
+          CI: false   # create-react-app treats warnings as errors when CI=true

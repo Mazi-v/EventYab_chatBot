@@ -1,0 +1,21 @@
+# hypercorn.toml
+
+# Start at 2 — each worker loads SentenceTransformer independently (~600MB–1GB each).
+# Raise to 4 only after confirming RSS headroom on the instance.
+workers = 2
+bind = "127.0.0.1:5001"
+
+# Hard-kill workers that exceed this (seconds).
+# Worst-case path: rewrite (8s) + FAQ select (8s) + GPT generation (20s) = 36s.
+# Set ceiling above that to avoid killing valid in-flight requests.
+worker_timeout = 45
+graceful_timeout = 30
+
+# Trust one upstream proxy hop for real client IP (replaces werkzeug ProxyFix).
+# Set to 0 if not behind a reverse proxy.
+forwarded_trust_hops = 1
+
+# Logging — stdout so journald / Docker captures it
+accesslog = "-"
+errorlog = "-"
+loglevel = "info"

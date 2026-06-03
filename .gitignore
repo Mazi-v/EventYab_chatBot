@@ -1,0 +1,144 @@
+# =============================================================================
+# Repo scope: only `backend/`, `react_app/`, `scripts/`, `deploy/`, and
+# this `.gitignore` are tracked. Other top-level folders (e.g. `docs/`,
+# `description/`, `my_project/`, `index/`, `data/`, `.cursor/`) may exist on
+# disk for local work but are not in Git.
+# =============================================================================
+/*
+!/.gitignore
+!/backend/
+!/backend/**
+!/react_app/
+!/react_app/**
+!/scripts/
+!/scripts/**
+!/deploy/
+!/deploy/**
+!/.github/
+!/.github/**
+
+
+# Secrets and env (never commit)
+env
+.env
+.env.*
+model.env
+!.env.example
+.envrc
+*.pem
+*.key
+*.p12
+*.secret
+secrets/
+**/credentials.json
+**/google-credentials.json
+**/*firebase-adminsdk*.json
+**/*service-account*.json
+**/*service_account*.json
+**/*api-key*.txt
+**/*apikey*.txt
+
+# Local documentation, meeting notes, and deploy rsync lists (not shipped)
+/docs/
+**/*.md
+**/*.MD
+
+# Other local notes (add exceptions with ! if you need one tracked)
+local_docs/
+private_docs/
+scratch/
+scratch_docs/
+**/*.local.md
+*.local.html
+# Word / editor temp
+~$*
+._*
+
+# PDFs: ignore by default; allow only the KB exports you name here
+**/*.pdf
+**/*.PDF
+!backend/all_merged.pdf
+!backend/all_merged*.pdf
+!backend/A*.pdf
+/data
+
+# ---------------------------------------------------------------------------
+# JSON under backend/: only track all_merged* and pinecone_old*.json.
+# (react_app/*.json is not matched — keep package.json, manifest.json, etc.)
+# To force-add another backend JSON: git add -f path/to/file
+# ---------------------------------------------------------------------------
+backend/*.json
+backend/**/*.json
+!backend/all_merged.json
+!backend/all_merged*.json
+!backend/pinecone_old.json
+!backend/pinecone_old*.json
+
+# ---------------------------------------------------------------------------
+# Eval: keep run_eval.py, eval_set_*.jsonl; eval *.json are ignored via rule above
+# ---------------------------------------------------------------------------
+backend/eval/result/
+**/eval_run_*.jsonl
+backend/eval/cat_regression/
+backend/eval/faq_direct_trust_*.txt
+backend/eval/id_*.txt
+backend/eval/fix_focus_queries.txt
+
+# Python (backend)
+backend/.venv/
+backend/venv/
+**/__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# One-off or backup scripts
+backend/scratch_*.py
+backend/try_*.py
+**/*.backup*.py
+# Manual / pre-edit copies — not the source of truth
+**/*backup-pre-*
+backend/Untitled
+backend/Untitled*
+react_app/coverage/
+
+# SQLite chat analytics (local / server)
+*.db
+backend/chatbot.db
+
+# Node
+node_modules/
+react_app/node_modules/
+react_app/build/
+
+# Local IDE / agent (machine-specific; do not share)
+.claude/
+
+# IDE and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs and misc
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Old nested-repo `.git` trees kept locally (backend + react_app); also covered
+# by the root `/*` scope above. Delete when you no longer need that history.
+.archived_repos/
